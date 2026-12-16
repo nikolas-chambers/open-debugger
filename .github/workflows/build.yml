@@ -28,8 +28,18 @@ jobs:
       - name: Check out submodules (private ones auto-skip)
         run: git submodule update --init --recursive
 
+      # Pin Python to the matrix architecture: the runner's default
+      # FindPython3 otherwise picks a mismatched-arch install (x64 libs
+      # into a Win32 target), which links nothing.
+      - name: Set up Python (${{ matrix.arch }})
+        uses: actions/setup-python@v5
+        id: py
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.arch == 'x64' && 'x64' || 'x86' }}
+
       - name: Configure
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A ${{ matrix.arch }}
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A ${{ matrix.arch }} -DPython3_EXECUTABLE="${{ steps.py.outputs.python-path }}" -DODBG_PYTHON_PLUGIN=${{ matrix.config == 'Release' && 'ON' || 'OFF' }}
 
       - name: Build
         run: cmake --build build --config ${{ matrix.config }} --parallel
