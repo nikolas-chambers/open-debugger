@@ -11,15 +11,15 @@ set(DBGENG_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party")
 
 # The plugin SDK is its own repo (it ships to plugin authors), carried here as
 # a submodule - the host has to compile against the exact same header it asks
-# plugins to build against. Pulled in before the odbg target so it can link
-# odbg::plugin_sdk; the plugin repos come in at the bottom, once odbg exists.
+# plugins to build against. It is add_subdirectory'd at the bottom, once the
+# odbg target exists, so the SDK's sample plugin links the odbg target itself
+# (and is therefore build-ordered after it) instead of odbg.lib by path.
+# odbg links odbg::plugin_sdk below, before that point (CMP0079).
 if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/plugins/open-debugger-plugins_sdk/CMakeLists.txt")
     message(FATAL_ERROR
         "The plugin SDK submodule is empty - odbg cannot compile without its header. Run:\n"
         "  git submodule update --init")
 endif()
-set(ODBG_SDK_BUILD_SAMPLE ON)  # in-tree, the SDK's sample is just another plugin
-add_subdirectory(plugins/open-debugger-plugins_sdk)
 
 # Everything in this project builds for either architecture from the same
 # CMakeLists.txt - configure a build tree with `-A x64` or `-A Win32` and
@@ -140,9 +140,13 @@ add_custom_command(TARGET odbg POST_BUILD
 # Each one is built through the SDK's add_odbg_plugin(), which links the odbg
 # target directly (defined above) and drops the DLL in <exe dir>/plugins.
 #
-#   open-debugger-plugins_sdk      the SDK + odbg-sample_plugin (added above)
+#   open-debugger-plugins_sdk      the SDK + odbg-sample_plugin (added below,
+#                                  now that the odbg target exists)
 #   open-debugger-plugins          odbg-anti_anti
 #   open-debugger-plugins-private  plugins for a project that is not public yet
+#
+set(ODBG_SDK_BUILD_SAMPLE ON)  # in-tree, the SDK's sample is just another plugin
+add_subdirectory(plugins/open-debugger-plugins_sdk)
 #
 # A missing one is skipped rather than fatal: open-debugger-plugins-private is
 # a private repo, so for anyone without access it simply never checks out and
